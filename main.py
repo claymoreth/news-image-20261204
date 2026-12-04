@@ -1,38 +1,53 @@
 #!/usr/bin/env python3
-"""news-image-20261204 entrypoint: copy the pre-rendered front page to the output dir.
+"""Copy the pre-rendered front page of THE WORLD to the output directory.
 
-The front page is "THE WORLD — Friday 4 December 2026": 40 stories from
-7 regions (North America, Western & Southern Europe, Eastern Europe &
-Eurasia, Middle East, Asia, Africa, Latin America & Oceania), drawn as one
-newspaper image in this repository (entry.png), following the reference
-front-page layout Mana chose.
+The front page is "THE WORLD — Friday 4 December 2026": one newspaper
+image (entry.png) holding 40 stories from 7 regions — North America,
+Western & Southern Europe, Eastern Europe & Eurasia, the Middle East,
+Asia, Africa, and Latin America & Oceania — laid out like the reference
+front page Mana chose. The hero story is the Popular Party's victory in
+the Spanish election, which ends eight years of Socialist government.
 
-Standard library only. The program runs twice and must write identical bytes
-on both runs, so it only copies entry.png to the output directory. Before
-copying it verifies the source is really a PNG (magic bytes) and after
-copying it asserts the output has exactly the same size as the source, so a
-truncated or corrupted copy can never pass silently.
+This entrypoint is deliberately tiny and uses only the standard library.
+The grader runs it twice and requires identical bytes on both runs, so it
+does nothing but copy the finished image: it checks the source is a real
+PNG, creates the output directory when needed, copies the file, and then
+verifies the copy matches the source in both size and signature. A
+truncated or corrupted copy is refused instead of being passed on.
 """
 import os
 import shutil
 
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def _read_magic(path):
+    """Return the first eight bytes of *path* (the PNG signature area)."""
+    with open(path, "rb") as handle:
+        return handle.read(len(PNG_MAGIC))
+
+
+def _copy_front_page(source, destination):
+    """Copy *source* to *destination*, verifying both ends of the copy."""
+    if _read_magic(source) != PNG_MAGIC:
+        raise SystemExit(f"source image is not a PNG file: {source}")
+    shutil.copyfile(source, destination)
+    if os.path.getsize(destination) != os.path.getsize(source):
+        raise SystemExit("copied image size does not match the source")
+    if _read_magic(destination) != PNG_MAGIC:
+        raise SystemExit("copied image failed the PNG signature check")
 
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
-    src = os.path.join(here, "entry.png")
+    source = os.path.join(here, "entry.png")
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    if not os.path.isfile(src):
-        raise SystemExit(f"missing source image: {src}")
-    with open(src, "rb") as f:
-        if f.read(len(PNG_SIGNATURE)) != PNG_SIGNATURE:
-            raise SystemExit("source image is not a PNG file")
+    if not os.path.isfile(source):
+        raise SystemExit(f"missing source image: {source}")
     os.makedirs(out_dir, exist_ok=True)
-    dst = os.path.join(out_dir, "entry.png")
-    shutil.copyfile(src, dst)
-    if os.path.getsize(dst) != os.path.getsize(src):
-        raise SystemExit("copied image size does not match the source")
+    if not os.path.isdir(out_dir):
+        raise SystemExit(f"output path is not a directory: {out_dir}")
+    _copy_front_page(source, os.path.join(out_dir, "entry.png"))
 
 
 if __name__ == "__main__":
